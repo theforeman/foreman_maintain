@@ -58,6 +58,7 @@ describe Procedures::Backup::PrepareDirectory do
 
     it 'does not create backup directory for local DB' do
       assume_feature_present(:instance, :postgresql_local? => true)
+      Dir.stubs(:exist?).with(backup_dir).returns(true)
 
       FileUtils.expects(:mkdir_p).with(backup_dir).never
       FileUtils.expects(:chmod_R).with(0o770, backup_dir).never
@@ -69,6 +70,7 @@ describe Procedures::Backup::PrepareDirectory do
 
     it 'does not create backup directory for remote DB' do
       assume_feature_present(:instance, :postgresql_local? => false)
+      Dir.stubs(:exist?).with(backup_dir).returns(true)
 
       FileUtils.expects(:mkdir_p).with(backup_dir).never
       FileUtils.expects(:chmod_R).with(0o770, backup_dir).never
@@ -76,6 +78,18 @@ describe Procedures::Backup::PrepareDirectory do
 
       result = run_procedure(subject)
       assert result.success?, 'the procedure was expected to succeed'
+    end
+
+    it 'fails when the preserved directory does not exist' do
+      assume_feature_present(:instance, :postgresql_local? => false)
+      Dir.stubs(:exist?).with(backup_dir).returns(false)
+
+      result = run_procedure(subject)
+      assert result.fail?, 'the procedure was expected to fail'
+
+      error_msg = "Backup directory #{backup_dir} does not exist. "\
+                  'When using --preserve-directory, the directory must already exist.'
+      assert_equal error_msg, result.output
     end
   end
 end
